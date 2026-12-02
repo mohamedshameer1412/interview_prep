@@ -1031,7 +1031,7 @@ setInterval(checkDue, 30000);
 
 function duePanel() {
   const list = rems().filter((r) => !r.done).sort((a, b) => a.at.localeCompare(b.at));
-  const jobs = JOBS.filter((j) => j[5] && !['applied', 'oa', 'interview', 'offer', 'rejected', 'skip'].includes(get('job:' + j[0], ['no', 'later', 'closed'].includes(j[4]) ? 'skip' : 'todo')));
+  const jobs = allJobs().filter((j) => j[5] && !['applied', 'oa', 'interview', 'offer', 'rejected', 'skip'].includes(get('job:' + j[0], ['no', 'later', 'closed'].includes(j[4]) ? 'skip' : 'todo')));
   const [p, b] = panel('Due and coming up', 'What needs you next');
   if (!list.length && !jobs.length) { b.append(el('div', 'muted', 'Nothing due. Add a reminder in Plan and reminders.')); return p; }
   for (const j of jobs) { const n = daysTo(j[5]); const row = el('div'); row.style.cssText = 'display:flex;gap:10px;align-items:center;margin:6px 0'; row.append(el('span', 'badge ' + (n <= 1 ? 'bad' : 'warn'), n < 0 ? 'Closed' : n === 0 ? 'Today' : n + (n === 1 ? ' day left' : ' days left')), el('b', null, j[1] + ': ' + j[2])); b.append(row); }
@@ -1095,12 +1095,36 @@ function plan(app) {
   app.append(cols);
 }
 
+const allJobs = () => [...JOBS, ...get('jobsx', [])];
+function toJob(o, i) {
+  if (Array.isArray(o)) return o.length >= 8 ? o.slice(0, 8).map(String) : null;
+  if (!o || !o.title || !o.company) return null;
+  return ['x' + Date.now() + '-' + i, String(o.company), String(o.title), String(o.location || ''), ['good', 'stretch', 'later', 'no', 'closed'].includes(o.fit) ? o.fit : 'good', String(o.deadline || ''), String(o.note || 'Added by the job agent.'), String(o.url || '')];
+}
 function jobs(app) {
-  const st = (j) => get('job:' + j[0], ['no', 'later', 'closed'].includes(j[4]) ? 'skip' : 'todo');
-  const open = JOBS.filter((j) => j[4] === 'good' || j[4] === 'stretch');
+  const st = (j) => get('job:' + j[0], j[0] === 'google-apm' ? 'applied' : ['no', 'later', 'closed'].includes(j[4]) ? 'skip' : 'todo');
+  const open = allJobs().filter((j) => j[4] === 'good' || j[4] === 'stretch');
   const applied = open.filter((j) => st(j) !== 'todo' && st(j) !== 'skip').length;
   const [ps, bs] = panel('Applications', `${applied} of ${open.length} open roles applied. Listings came from aggregators, so check each one is still open.`);
-  const pg = el('div', 'progress ok'); const pi = el('i'); pi.style.width = (100 * applied / open.length) + '%'; pg.append(pi); bs.append(pg); app.append(ps);
+  const pg = el('div', 'progress ok'); const pi = el('i'); pi.style.width = (open.length ? 100 * applied / open.length : 0) + '%'; pg.append(pi); bs.append(pg); app.append(ps);
+  const cnt = (x) => allJobs().filter((j) => st(j) === x).length;
+  const wk = allJobs().filter((j) => { const d = get('jobd:' + j[0] + ':applied', ''); return d && (new Date() - new Date(d + 'T00:00')) / 864e5 < 7; }).length;
+  const [pf, bf] = panel('Progress', 'Counts update when you change a status.');
+  const g = el('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px';
+  [['To apply', 'todo'], ['Applied', 'applied'], ['Online test', 'oa'], ['Interviewing', 'interview'], ['Offers', 'offer'], ['Rejected', 'rejected']].forEach(([l, x]) => { const c = el('div', 'level'); c.append(el('div', 'muted', l), el('b', null, String(cnt(x)))); g.append(c); });
+  const wkn = el('div', 'muted', wk + (wk === 1 ? ' application' : ' applications') + ' in the last 7 days.'); wkn.style.marginTop = '10px';
+  bf.append(g, wkn); app.append(pf);
+  const [pa, ba] = panel('Add roles', 'Add one by hand, or paste a list from the job agent (JSON).');
+  const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+  const mk = (ph, w) => { const i = el('input', 'input'); i.placeholder = ph; i.setAttribute('aria-label', ph); i.style.cssText = 'padding-left:12px;flex:1 1 ' + w + 'px;min-width:0'; return i; };
+  const ic = mk('Company', 140), it = mk('Job title', 200), il = mk('Location', 120), iu = mk('Link', 200);
+  const ab = el('button', 'btn primary', 'Add role'); ab.type = 'button';
+  ab.onclick = () => { const j = toJob({ company: ic.value.trim(), title: it.value.trim(), location: il.value.trim(), url: iu.value.trim(), note: 'Added by you.' }, 0); if (!j) return toast('Enter a company and a job title.'); set('jobsx', [...get('jobsx', []), j]); toast('Role added.'); render(); };
+  row.append(ic, it, il, iu, ab); ba.append(row);
+  const ta = el('textarea', 'input'); ta.placeholder = '[{"company":"...","title":"...","location":"...","url":"...","fit":"good","note":"..."}]'; ta.style.cssText = 'padding:10px 12px;height:90px;margin-top:12px;width:100%'; ta.setAttribute('aria-label', 'Paste roles as JSON');
+  const imp = el('button', 'btn', 'Import pasted roles'); imp.type = 'button'; imp.style.marginTop = '8px';
+  imp.onclick = () => { let a; try { a = JSON.parse(ta.value); } catch (e) { return toast('That is not valid JSON.'); } const js = (Array.isArray(a) ? a : []).map(toJob).filter(Boolean); if (!js.length) return toast('No valid roles found.'); const have = new Set(allJobs().map((j) => j[2] + '|' + j[1])); const add = js.filter((j) => !have.has(j[2] + '|' + j[1])); set('jobsx', [...get('jobsx', []), ...add]); toast(add.length + ' added, ' + (js.length - add.length) + ' already listed.'); render(); };
+  ba.append(ta, imp); app.append(pa);
   const group = (title, sub, rows) => {
     const [p, b] = panel(title, sub);
     for (const j of rows) {
@@ -1111,14 +1135,14 @@ function jobs(app) {
       if (j[5]) { const n = daysTo(j[5]); top.append(el('span', 'badge ' + (n <= 1 ? 'bad' : 'warn'), n < 0 ? 'Closed ' + j[5] : 'Closes ' + j[5] + (n === 0 ? ' (today)' : ' (' + n + (n === 1 ? ' day)' : ' days)')))); }
       box.append(top, el('div', 'muted', j[6]));
       const act = el('div'); act.style.cssText = 'display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap';
-      act.append(Dropdown({ label: 'Status', options: JSTAT, value: st(j), onChange: (v) => { set('job:' + j[0], v); if (v === 'applied') { logAction(); toast('Marked as applied. +10 XP'); } render(); } }));
+      act.append(Dropdown({ label: 'Status', options: JSTAT, value: st(j), onChange: (v) => { set('job:' + j[0], v); set('jobd:' + j[0] + ':' + v, today()); if (v === 'applied') { logAction(); toast('Marked as applied. +10 XP'); } render(); } }));
       if (j[7]) { const a = el('a', 'btn', 'Open posting'); a.href = j[7]; a.target = '_blank'; a.rel = 'noopener'; act.append(a); }
       box.append(act, notes('job:' + j[0])); b.append(box);
     }
     app.append(p);
   };
   group('Apply now', 'Roles that accept a B.E. student graduating in 2027.', open);
-  group('Later or not eligible', 'Kept here so you know why, and when to come back.', JOBS.filter((j) => ['no', 'later', 'closed'].includes(j[4])));
+  group('Later or not eligible', 'Kept here so you know why, and when to come back.', allJobs().filter((j) => ['no', 'later', 'closed'].includes(j[4])));
 }
 checkDue();
 
