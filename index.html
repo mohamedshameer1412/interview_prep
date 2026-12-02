@@ -992,19 +992,19 @@ function settings(app) {
 // fit: good | stretch | later | no
 const JOBS = [
   ['google-apm', 'Google', 'Associate Product Manager, University Graduate 2027', 'Bengaluru', 'stretch', '2026-11-24', 'Resume and an English transcript are required, no cover letter. Arrears show on the transcript. A start in Apr to Aug 2027 needs the degree finished.', 'https://google.com/about/careers/applications/jobs/results/101007950268506822-associate-product-manager-university-graduate-2027-start'],
-  ['lji-apm', 'Loyalty Juggernaut', 'Associate Product Manager (campus hiring, 2027 batch)', 'Hyderabad', 'good', '', 'Found on a job aggregator. Confirm it is still open before applying.', 'https://scoutify.com/companies/lji/jobs/3452045/'],
-  ['peoplebox-apm', 'Peoplebox', 'Associate Product Manager', 'Bengaluru', 'good', '', 'Listing says new grads are ok. Pay is shown as 12 to 15 with no unit.', 'https://www.ycombinator.com/companies/peoplebox/jobs/SZFeWUo-associate-product-manager-apm'],
-  ['hyperverge-pm', 'HyperVerge', 'Product Manager Associate', 'Bengaluru', 'good', '', 'Computer vision company, so your Alpha Cloud Labs work fits. Posted Jul 2026. Experience required is not stated.', 'https://jobs.spacecapital.com/companies/hyperverge/jobs/86433464-product-manager-associate'],
-  ['hcl-agentic', 'HCLTech', 'Agentic AI Engineer II, agent orchestration and RAG (campus)', 'Chennai or Greater Noida', 'good', '', 'Close to your multi-agent and RAG work. A related HCLTech campus listing targets IIT, NIT and DTU, so confirm CEG is accepted.', 'https://careers.hcltech.com/job/Campus-Competent/93547-en_US'],
-  ['airkit-swe', 'Airkit', 'Software Engineering AMTS (2027 graduates)', 'Bengaluru or Hyderabad', 'stretch', '', 'Lists B.E. 2027 in Electronics as eligible. Posted Aug 2026, so it may be closed.', 'https://jobs.accel.com/companies/airkit-2/jobs/90396368-software-engineering-amts'],
-  ['cisco-swe', 'Cisco', 'Software Engineer, India Engineering (2027 graduates)', 'Pan-India', 'stretch', '', 'Leans toward system programming and C. Listing came from an aggregator.', 'https://thejobcompany.co.in/frontend/job_details.php?job_id=6067'],
+  ['lji-apm', 'Loyalty Juggernaut', 'Associate Product Manager (campus hiring, 2027 batch)', 'Hyderabad', 'no', '', 'Checked 2 Dec 2026: the posting asks for an MBA or PGDM plus prior IT work experience, so you do not qualify.', 'https://scoutify.com/companies/lji/jobs/3452045/'],
+  ['peoplebox-apm', 'Peoplebox', 'Associate Product Manager', 'Bengaluru', 'closed', '', 'Checked 2 Dec 2026: the posting is gone and YC lists no open jobs at Peoplebox. It also wanted a CS degree from a top institute.', 'https://www.ycombinator.com/companies/peoplebox/jobs/SZFeWUo-associate-product-manager-apm'],
+  ['hyperverge-pm', 'HyperVerge', 'Product Manager Associate', 'Bengaluru', 'closed', '', 'Checked 2 Dec 2026: the page says it is no longer accepting applications.', 'https://jobs.spacecapital.com/companies/hyperverge/jobs/86433464-product-manager-associate'],
+  ['hcl-agentic', 'HCLTech', 'Agentic AI Engineer II, agent orchestration and RAG (campus)', 'Chennai or Greater Noida', 'closed', '', 'Checked 2 Dec 2026: HCLTech shows the job as not available. Search their careers site for similar roles.', 'https://careers.hcltech.com/job/Campus-Competent/93547-en_US'],
+  ['airkit-swe', 'Airkit', 'Software Engineering AMTS (2027 graduates)', 'Bengaluru or Hyderabad', 'closed', '', 'Checked 2 Dec 2026: closed. It also asked for 7 CGPA or above with no backlogs.', 'https://jobs.accel.com/companies/airkit-2/jobs/90396368-software-engineering-amts'],
+  ['cisco-swe', 'Cisco', 'Software Engineer, India Engineering (2027 graduates)', 'Pan-India', 'stretch', '', 'Aggregator listing, not confirmed open. Cisco\'s old link now redirects to its main careers page. Look for the 2027 graduate role on careers.cisco.com and check its arrear rule before applying.', 'https://thejobcompany.co.in/frontend/job_details.php?job_id=6067'],
   ['apple-ai', 'Apple', 'Software Engineer: AI (role 200689026-0321)', 'Bengaluru', 'later', '', 'Needs a Bachelor\'s degree plus 1+ years in software and applied AI/ML. Your skills match well, so apply after you graduate.', ''],
   ['apple-aidp', 'Apple', 'Software Engineer, AI and Data Platforms (role 200692393-0321)', 'Bengaluru', 'no', '', 'Needs 3+ years of experience.', ''],
   ['google-fde', 'Google', 'Forward Deployed Engineer Intern, 2027', 'Bengaluru', 'no', '', 'Needs the penultimate year of a degree. You finish in May 2027.', ''],
   ['google-tpm', 'Google', 'Technical Program Manager', 'Bengaluru', 'no', '', 'Needs 1 year of technical program management experience.', ''],
   ['google-phd', 'Google', 'Software Engineering PhD Intern, Summer 2027', 'Bengaluru, Hyderabad, Pune', 'no', '', 'Requires being in a PhD program.', ''],
 ];
-const FIT = { good: ['ok', 'Good fit'], stretch: ['warn', 'Stretch'], later: ['brand', 'Apply after graduating'], no: ['bad', 'Not eligible'] };
+const FIT = { good: ['ok', 'Good fit'], stretch: ['warn', 'Stretch'], later: ['brand', 'Apply after graduating'], no: ['bad', 'Not eligible'], closed: ['bad', 'Closed'] };
 const JSTAT = [['todo', 'Not applied'], ['applied', 'Applied'], ['oa', 'Online test'], ['interview', 'Interviewing'], ['offer', 'Offer'], ['rejected', 'Rejected'], ['skip', 'Skipped']];
 const daysTo = (d) => Math.ceil((new Date(d + 'T23:59:59') - new Date()) / 864e5);
 
@@ -1031,7 +1031,7 @@ setInterval(checkDue, 30000);
 
 function duePanel() {
   const list = rems().filter((r) => !r.done).sort((a, b) => a.at.localeCompare(b.at));
-  const jobs = JOBS.filter((j) => j[5] && !['applied', 'oa', 'interview', 'offer', 'rejected', 'skip'].includes(get('job:' + j[0], j[4] === 'no' || j[4] === 'later' ? 'skip' : 'todo')));
+  const jobs = JOBS.filter((j) => j[5] && !['applied', 'oa', 'interview', 'offer', 'rejected', 'skip'].includes(get('job:' + j[0], ['no', 'later', 'closed'].includes(j[4]) ? 'skip' : 'todo')));
   const [p, b] = panel('Due and coming up', 'What needs you next');
   if (!list.length && !jobs.length) { b.append(el('div', 'muted', 'Nothing due. Add a reminder in Plan and reminders.')); return p; }
   for (const j of jobs) { const n = daysTo(j[5]); const row = el('div'); row.style.cssText = 'display:flex;gap:10px;align-items:center;margin:6px 0'; row.append(el('span', 'badge ' + (n <= 1 ? 'bad' : 'warn'), n < 0 ? 'Closed' : n === 0 ? 'Today' : n + (n === 1 ? ' day left' : ' days left')), el('b', null, j[1] + ': ' + j[2])); b.append(row); }
@@ -1096,7 +1096,7 @@ function plan(app) {
 }
 
 function jobs(app) {
-  const st = (j) => get('job:' + j[0], j[4] === 'no' || j[4] === 'later' ? 'skip' : 'todo');
+  const st = (j) => get('job:' + j[0], ['no', 'later', 'closed'].includes(j[4]) ? 'skip' : 'todo');
   const open = JOBS.filter((j) => j[4] === 'good' || j[4] === 'stretch');
   const applied = open.filter((j) => st(j) !== 'todo' && st(j) !== 'skip').length;
   const [ps, bs] = panel('Applications', `${applied} of ${open.length} open roles applied. Listings came from aggregators, so check each one is still open.`);
@@ -1118,7 +1118,7 @@ function jobs(app) {
     app.append(p);
   };
   group('Apply now', 'Roles that accept a B.E. student graduating in 2027.', open);
-  group('Later or not eligible', 'Kept here so you know why, and when to come back.', JOBS.filter((j) => j[4] === 'later' || j[4] === 'no'));
+  group('Later or not eligible', 'Kept here so you know why, and when to come back.', JOBS.filter((j) => ['no', 'later', 'closed'].includes(j[4])));
 }
 checkDue();
 
